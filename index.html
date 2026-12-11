@@ -120,61 +120,72 @@
     </section>
 
     <!-- ==================== 3. GAMEPLAY SCREEN ==================== -->
-    <section id="screen-game" class="hidden flex-1 flex flex-col justify-between gap-4">
+    <section id="screen-game" class="hidden flex-1 flex flex-col justify-between gap-2.5 sm:gap-4">
       <!-- Top HUD Bar -->
-      <header class="bg-white/95 backdrop-blur-md rounded-3xl shadow-lg border-3 border-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-3 sm:gap-5 flex-wrap">
-          <div class="bg-amber-100 border-2 border-amber-300 rounded-2xl px-3.5 py-1.5 text-center">
-            <span class="text-[11px] font-extrabold uppercase text-amber-700 block leading-none">Score</span>
-            <span id="hud-score" class="font-display text-xl sm:text-2xl font-bold text-amber-900">0</span>
+      <header class="bg-white/95 backdrop-blur-md rounded-2xl sm:rounded-3xl shadow-lg border-3 border-white px-2.5 py-2 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-4 flex-wrap">
+          <div class="bg-amber-100 border-2 border-amber-300 rounded-xl sm:rounded-2xl px-2.5 py-1 sm:px-3.5 sm:py-1.5 text-center">
+            <span class="text-[10px] sm:text-[11px] font-extrabold uppercase text-amber-700 block leading-none">Score</span>
+            <span id="hud-score" class="font-display text-lg sm:text-2xl font-bold text-amber-900">0</span>
           </div>
-          <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl px-3.5 py-1.5 text-center">
-            <span class="text-[11px] font-extrabold uppercase text-rose-600 block leading-none">Lives</span>
-            <span id="hud-lives" class="text-lg sm:text-xl leading-tight">&#10084;&#65039;&#10084;&#65039;&#10084;&#65039;</span>
+          <div class="bg-rose-50 border-2 border-rose-200 rounded-xl sm:rounded-2xl px-2.5 py-1 sm:px-3.5 sm:py-1.5 text-center">
+            <span class="text-[10px] sm:text-[11px] font-extrabold uppercase text-rose-600 block leading-none">Lives</span>
+            <span id="hud-lives" class="text-base sm:text-xl leading-tight">&#10084;&#65039;&#10084;&#65039;&#10084;&#65039;</span>
           </div>
-          <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl px-3.5 py-1.5 text-center">
-            <span class="text-[11px] font-extrabold uppercase text-sky-600 block leading-none">Time</span>
-            <span id="hud-timer" class="font-display text-xl sm:text-2xl font-bold text-sky-900">00:00</span>
+          <div class="bg-sky-50 border-2 border-sky-200 rounded-xl sm:rounded-2xl px-2.5 py-1 sm:px-3.5 sm:py-1.5 text-center">
+            <span class="text-[10px] sm:text-[11px] font-extrabold uppercase text-sky-600 block leading-none">Time</span>
+            <span id="hud-timer" class="font-display text-lg sm:text-2xl font-bold text-sky-900">00:00</span>
           </div>
-          <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl px-3.5 py-1.5 text-center">
-            <span class="text-[11px] font-extrabold uppercase text-emerald-600 block leading-none">Accuracy</span>
-            <span id="hud-accuracy" class="font-display text-xl sm:text-2xl font-bold text-emerald-900">100%</span>
+          <div class="bg-emerald-50 border-2 border-emerald-200 rounded-xl sm:rounded-2xl px-2.5 py-1 sm:px-3.5 sm:py-1.5 text-center">
+            <span class="text-[10px] sm:text-[11px] font-extrabold uppercase text-emerald-600 block leading-none">Accuracy</span>
+            <span id="hud-accuracy" class="font-display text-lg sm:text-2xl font-bold text-emerald-900">100%</span>
           </div>
         </div>
 
-        <div class="flex items-center gap-3">
-          <div class="bg-purple-100 border-2 border-purple-300 rounded-2xl px-3.5 py-1.5 text-center">
-            <span class="text-[11px] font-extrabold uppercase text-purple-700 block leading-none">Word</span>
-            <span id="hud-word-num" class="font-display text-xl sm:text-2xl font-bold text-purple-900">1/10</span>
+        <div class="flex items-center gap-1.5 sm:gap-3">
+          <div class="bg-purple-100 border-2 border-purple-300 rounded-xl sm:rounded-2xl px-2.5 py-1 sm:px-3.5 sm:py-1.5 text-center">
+            <span class="text-[10px] sm:text-[11px] font-extrabold uppercase text-purple-700 block leading-none">Word</span>
+            <span id="hud-word-num" class="font-display text-lg sm:text-2xl font-bold text-purple-900">1/10</span>
           </div>
-          <button id="btn-quit-game" class="btn-3d bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm px-4 py-2.5 rounded-2xl border-2 border-slate-300 cursor-pointer">
+          <button id="btn-quit-game" class="btn-3d bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs sm:text-sm px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl border-2 border-slate-300 cursor-pointer">
             Quit
           </button>
         </div>
       </header>
 
       <!-- Sky Arena (Word moves LEFT to RIGHT) -->
-      <div id="game-arena" class="relative flex-1 min-h-[300px] sm:min-h-[360px] bg-white/30 backdrop-blur-[2px] rounded-[2rem] border-4 border-white/80 shadow-inner overflow-hidden">
+      <div id="game-arena" class="relative flex-1 min-h-[260px] sm:min-h-[360px] bg-white/30 backdrop-blur-[2px] rounded-[1.5rem] sm:rounded-[2rem] border-4 border-white/80 shadow-inner overflow-hidden">
+        <!-- Per-Word Travel & Time Left Bar (Always visible on mobile & desktop) -->
+        <div class="absolute top-3 left-3 right-3 z-20 bg-white/90 backdrop-blur-sm rounded-2xl px-3 py-2 shadow-md border-2 border-white">
+          <div class="flex items-center justify-between text-xs sm:text-sm font-extrabold mb-1.5">
+            <span class="text-sky-700">Word Flight Progress</span>
+            <span id="word-time-left" class="text-emerald-700 tabular-nums">8.0s left</span>
+          </div>
+          <div class="relative w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+            <div id="word-flight-bar" class="h-full rounded-full bg-emerald-500 transition-none" style="width: 0%"></div>
+          </div>
+        </div>
+
         <!-- Finish Danger Line on Right -->
         <div class="absolute top-0 bottom-0 right-0 w-3 bg-gradient-to-l from-rose-500/70 to-transparent pointer-events-none"></div>
 
         <!-- Feedback Banner -->
-        <div id="game-feedback" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-30 px-6 py-2.5 rounded-full font-display text-xl sm:text-2xl font-bold shadow-xl border-3"></div>
+        <div id="game-feedback" class="hidden absolute top-16 left-1/2 -translate-x-1/2 z-30 px-5 py-2 rounded-full font-display text-lg sm:text-2xl font-bold shadow-xl border-3 whitespace-nowrap"></div>
 
         <!-- Moving Word Card -->
-        <div id="word-card" class="hidden absolute top-1/2 -translate-y-1/2 left-0 z-20 bg-white rounded-[1.75rem] shadow-2xl border-4 border-sky-400 px-6 py-5 sm:px-9 sm:py-6 text-center min-w-[220px] max-w-[90vw]">
-          <div class="flex items-center justify-center gap-2 mb-1">
-            <span id="card-difficulty" class="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700">Medium</span>
-            <span id="card-chances" class="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700">2 Chances</span>
+        <div id="word-card" class="hidden absolute top-[56%] -translate-y-1/2 left-0 z-20 bg-white rounded-[1.4rem] sm:rounded-[1.75rem] shadow-2xl border-4 border-sky-400 px-4 py-3 sm:px-9 sm:py-6 text-center min-w-[140px] sm:min-w-[220px] max-w-[82vw]">
+          <div class="flex items-center justify-center gap-1.5 sm:gap-2 mb-1">
+            <span id="card-difficulty" class="text-[11px] sm:text-xs font-extrabold uppercase px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">Medium</span>
+            <span id="card-chances" class="text-[11px] sm:text-xs font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">2 Chances</span>
           </div>
           <div id="card-word" class="word-card-text font-display text-slate-800 break-words">word</div>
 
           <!-- Hint (Shown after 1st wrong attempt) -->
-          <div id="card-hint" class="hidden mt-3 pt-3 border-t-2 border-dashed border-sky-200 space-y-1">
-            <div class="text-sm sm:text-base font-extrabold text-sky-700">
+          <div id="card-hint" class="hidden mt-2.5 pt-2.5 border-t-2 border-dashed border-sky-200 space-y-1">
+            <div class="text-xs sm:text-base font-extrabold text-sky-700">
               Syllables: <span id="hint-syllables" class="text-indigo-700"></span>
             </div>
-            <div class="text-sm sm:text-base font-extrabold text-orange-600">
+            <div class="text-xs sm:text-base font-extrabold text-orange-600">
               Say: <span id="hint-guide"></span>
             </div>
           </div>

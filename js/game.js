@@ -47,6 +47,8 @@
 
     els.feedback = document.getElementById('game-feedback');
     els.blastLayer = document.getElementById('blast-layer');
+    els.wordTimeLeft = document.getElementById('word-time-left');
+    els.wordFlightBar = document.getElementById('word-flight-bar');
     els.micBadge = document.getElementById('mic-badge');
     els.micStatus = document.getElementById('mic-status-text');
     els.micHeard = document.getElementById('mic-heard-text');
@@ -172,11 +174,28 @@
     els.hintGuide.textContent = item.pronunciation_guide || item.word;
 
     hideFeedback();
+    updateWordFlightUI(0);
     updateHUD();
 
     state.wordStartTime = performance.now();
     cancelAnimationFrame(state.rafId);
     state.rafId = requestAnimationFrame(animateWord);
+  }
+
+  function updateWordFlightUI(progress) {
+    const remaining = Math.max(0, state.durationSeconds * (1 - progress));
+    if (els.wordTimeLeft) {
+      els.wordTimeLeft.textContent = `${remaining.toFixed(1)}s left`;
+      els.wordTimeLeft.className = 'tabular-nums ' + (
+        progress < 0.5 ? 'text-emerald-700' : progress < 0.8 ? 'text-amber-600' : 'text-rose-600'
+      );
+    }
+    if (els.wordFlightBar) {
+      els.wordFlightBar.style.width = `${Math.round(progress * 100)}%`;
+      els.wordFlightBar.className = 'h-full rounded-full transition-none ' + (
+        progress < 0.5 ? 'bg-emerald-500' : progress < 0.8 ? 'bg-amber-400' : 'bg-rose-500'
+      );
+    }
   }
 
   function animateWord(now) {
@@ -187,11 +206,12 @@
 
     const arenaWidth = els.arena.clientWidth;
     const cardWidth = els.card.offsetWidth;
-    const startX = 16;
-    const maxX = Math.max(startX + 40, arenaWidth - cardWidth - 16);
+    const startX = 12;
+    const maxX = Math.max(startX + 24, arenaWidth - cardWidth - 12);
     const currentX = startX + (maxX - startX) * progress;
 
     els.card.style.left = `${currentX}px`;
+    updateWordFlightUI(progress);
 
     if (progress >= 1) {
       handleWordMissed('Time Up! -1 Life');
