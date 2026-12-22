@@ -1,6 +1,7 @@
 package com.wordlock.parental.ui
 
 import android.Manifest
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -21,6 +22,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.wordlock.parental.ui.theme.*
 import com.wordlock.parental.util.PermissionHelper
 
@@ -65,12 +69,71 @@ fun ParentSetupScreen(
     var hasUsage by remember { mutableStateOf(PermissionHelper.hasUsageStatsPermission(context)) }
     var hasOverlay by remember { mutableStateOf(PermissionHelper.hasOverlayPermission(context)) }
     var hasMic by remember { mutableStateOf(PermissionHelper.hasMicPermission(context)) }
+    var pendingStep by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    val micLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasMic = granted
+    val allPermissionsGranted = hasUsage && hasOverlay && hasMic
+    val grantedCount = listOf(hasUsage, hasOverlay, hasMic).count { it }
+
+    fun refreshPermissions() {
+        hasUsage = PermissionHelper.hasUsageStatsPermission(context)
+        hasOverlay = PermissionHelper.hasOverlayPermission(context)
+        hasMic = PermissionHelper.hasMicPermission(context)
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshPermissions()
+                if (pendingStep == "overlay" && hasOverlay && !hasUsage) {
+                    pendingStep = "usage"
+                    PermissionHelper.openUsageAccessSettings(context)
+                } else {
+                    pendingStep = null
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val runtimePermsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        refreshPermissions()
+        if (hasMic) {
+            if (!hasOverlay) {
+                pendingStep = "overlay"
+                PermissionHelper.openOverlaySettings(context)
+            } else if (!hasUsage) {
+                pendingStep = "usage"
+                PermissionHelper.openUsageAccessSettings(context)
+            }
+        }
+    }
+
+    fun launchGuidedPermissions() {
+        refreshPermissions()
+        val runtimeNeeded = buildList {
+            if (!hasMic) add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !PermissionHelper.hasNotificationPermission(context)
+            ) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        when {
+            runtimeNeeded.isNotEmpty() -> runtimePermsLauncher.launch(runtimeNeeded.toTypedArray())
+            !hasOverlay -> {
+                pendingStep = "overlay"
+                PermissionHelper.openOverlaySettings(context)
+            }
+            !hasUsage -> {
+                pendingStep = "usage"
+                PermissionHelper.openUsageAccessSettings(context)
+            }
+        }
     }
 
     val ageOptions = listOf("4-6 Years", "7-9 Years", "10-12 Years", "13+ Years")
@@ -181,37 +244,41 @@ fun ParentSetupScreen(
                 HorizontalDivider()
                 Text("3. Required Permissions", fontWeight = FontWeight.ExtraBold, color = SkyPrimary, fontSize = 17.sp)
 
-                PermissionRow(
-                    title = "Usage Access (Detect YouTube)",
-                    granted = hasUsage,
-                    onGrantClick = {
-                        PermissionHelper.openUsageAccessSettings(context)
-                    }
-                )
-                PermissionRow(
-                    title = "Display Over Other Apps",
-                    granted = hasOverlay,
-                    onGrantClick = {
-                        PermissionHelper.openOverlaySettings(context)
-                    }
-                )
-                PermissionRow(
+                PermissionStatusRow(
                     title = "Microphone (Speech Check)",
-                    granted = hasMic,
-                    onGrantClick = {
-                        micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
+                    granted = hasMic
+                )
+                PermissionStatusRow(
+                    title = "Display Over Other Apps",
+                    granted = hasOverlay
+                )
+                PermissionStatusRow(
+                    title = "Usage Access (Detect YouTube)",
+                    granted = hasUsage
                 )
 
-                TextButton(
-                    onClick = {
-                        hasUsage = PermissionHelper.hasUsageStatsPermission(context)
-                        hasOverlay = PermissionHelper.hasOverlayPermission(context)
-                        hasMic = PermissionHelper.hasMicPermission(context)
-                    },
-                    modifier = Modifier.align(Alignment.End)
+                Button(
+                    onClick = { launchGuidedPermissions() },
+                    enabled = !allPermissionsGranted,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (allPermissionsGranted) BlastEmerald else BlastOrange,
+                        disabledContainerColor = BlastEmerald.copy(alpha = 0.25f),
+                        disabledContentColor = Color(0xFF065F46)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
                 ) {
-                    Text("Refresh Permission Status")
+                    Text(
+                        text = if (allPermissionsGranted) {
+                            "All Permissions Granted ✓"
+                        } else {
+                            "Grant All Permissions ($grantedCount/3)"
+                        },
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
                 }
 
                 if (errorMsg != null) {
@@ -220,7 +287,9 @@ fun ParentSetupScreen(
 
                 Button(
                     onClick = {
+                        refreshPermissions()
                         when {
+                            !allPermissionsGranted -> errorMsg = "Please grant all 3 required permissions first."
                             pin.length != 4 -> errorMsg = "Please enter a 4-digit Parent PIN."
                             kidName.isBlank() -> errorMsg = "Please enter your kid's name."
                             selectedApps.isEmpty() -> errorMsg = "Select at least one app to monitor."
@@ -237,6 +306,7 @@ fun ParentSetupScreen(
                             }
                         }
                     },
+                    enabled = allPermissionsGranted,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = BlastEmerald),
                     modifier = Modifier
@@ -252,10 +322,9 @@ fun ParentSetupScreen(
 }
 
 @Composable
-private fun PermissionRow(
+private fun PermissionStatusRow(
     title: String,
-    granted: Boolean,
-    onGrantClick: () -> Unit
+    granted: Boolean
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -271,9 +340,7 @@ private fun PermissionRow(
         if (granted) {
             Text("Granted ✓", color = BlastEmerald, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
         } else {
-            OutlinedButton(onClick = onGrantClick) {
-                Text("Allow", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
+            Text("Required", color = BlastOrange, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
     }
 }
