@@ -1,6 +1,7 @@
 package com.wordlock.parental.service
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.app.usage.UsageEvents
@@ -25,7 +26,9 @@ class AppMonitorService : Service() {
 
     private var watchedSeconds = 0
     private var isLockShowing = false
+    private var lockLaunchedAtMs = 0L
     private var lastForegroundPackage: String? = null
+    private var lastNotifText: String = ""
 
     companion object {
         const val NOTIFICATION_ID = 1001
@@ -50,7 +53,7 @@ class AppMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startForeground(NOTIFICATION_ID, buildNotification())
+        startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.notification_running)))
         startMonitoringLoop()
     }
 
@@ -58,6 +61,7 @@ class AppMonitorService : Service() {
         when (intent?.action) {
             ACTION_LOCK_DISMISSED -> {
                 isLockShowing = false
+                lockLaunchedAtMs = 0L
                 watchedSeconds = 0
             }
             ACTION_STOP_MONITOR -> {
@@ -67,7 +71,7 @@ class AppMonitorService : Service() {
         return START_STICKY
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(statusText: String): Notification {
         val pendingIntent = PendingIntent.getActivity(
             this,
             0,
@@ -77,11 +81,27 @@ class AppMonitorService : Service() {
 
         return NotificationCompat.Builder(this, WordLockApp.CHANNEL_ID)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.notification_running))
+            .setContentText(statusText)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
             .build()
+    }
+
+    private fun updateNotification(statusText: String) {
+        if (statusText == lastNotifText) return
+        lastNotifText = statusText
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.notify(NOTIFICATION_ID, buildNotification(statusText))
+    }
+
+    private fun formatCountdown(secondsLeft: Int): String {
+        val safe = secondsLeft.coerceAtLeast(0)
+        val m = safe / 60
+        val s = safe % 60
+        return String.format("%02d:%02d", m, s)
     }
 
     private fun startMonitoringLoop() {
@@ -94,33 +114,49 @@ class AppMonitorService : Service() {
                 val enabled = prefs.isMonitoringEnabled.first()
                 if (!enabled) {
                     watchedSeconds = 0
+                    updateNotification("Protection is OFF")
                     continue
                 }
 
                 if (!PermissionHelper.hasUsageStatsPermission(this@AppMonitorService) ||
                     !PermissionHelper.hasOverlayPermission(this@AppMonitorService)
                 ) {
+                    updateNotification("Paused: Missing Usage or Overlay permission")
                     continue
                 }
 
-                if (isLockShowing) continue
-
                 val fgPackage = getForegroundPackageName()
+
+                // Auto-recover if the overlay failed to launch or was dismissed externally
+                if (isLockShowing) {
+                    val elapsedSinceLaunch = System.currentTimeMillis() - lockLaunchedAtMs
+                    if (elapsedSinceLaunch > 5_000L && fgPackage != packageName) {
+                        isLockShowing = false
+                    } else {
+                        updateNotification("Word Lock active — waiting for pronunciation")
+                        continue
+                    }
+                }
+
                 val monitoredApps = prefs.monitoredApps.first()
+                val intervalMinutes = prefs.popupIntervalMinutes.first()
+                val thresholdSeconds = intervalMinutes * 60
 
                 if (fgPackage != null && monitoredApps.contains(fgPackage)) {
                     watchedSeconds++
-                    val intervalMinutes = prefs.popupIntervalMinutes.first()
-                    val thresholdSeconds = intervalMinutes * 60
+                    val remaining = thresholdSeconds - watchedSeconds
+                    updateNotification("Monitored app active • Next Word Lock in ${formatCountdown(remaining)}")
 
                     if (watchedSeconds >= thresholdSeconds) {
                         watchedSeconds = 0
                         isLockShowing = true
+                        lockLaunchedAtMs = System.currentTimeMillis()
+                        updateNotification("Launching Word Lock...")
                         launchWordLockOverlay()
                     }
-                } else if (fgPackage != null && fgPackage != packageName) {
-                    // Kid switched away from monitored apps; pause/reset counter if desired
-                    // Keep watchedSeconds or reset gently so they don't bypass by switching for 1s
+                } else {
+                    val remaining = thresholdSeconds - watchedSeconds
+                    updateNotification("Running • Waiting for YouTube/Reels (${formatCountdown(remaining)} left)")
                 }
             }
         }
@@ -129,16 +165,25 @@ class AppMonitorService : Service() {
     private fun getForegroundPackageName(): String? {
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val endTime = System.currentTimeMillis()
-        val beginTime = endTime - 10_000L
+        val beginTime = endTime - 120_000L
         val events = usm.queryEvents(beginTime, endTime)
         val event = UsageEvents.Event()
         var currentPkg = lastForegroundPackage
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+            @Suppress("DEPRECATION")
+            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+            ) {
                 currentPkg = event.packageName
             }
         }
+
+        if (currentPkg == null) {
+            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, beginTime, endTime)
+            currentPkg = stats?.maxByOrNull { it.lastTimeUsed }?.packageName
+        }
+
         lastForegroundPackage = currentPkg
         return currentPkg
     }
@@ -147,6 +192,7 @@ class AppMonitorService : Service() {
         val intent = Intent(this, WordLockOverlayActivity::class.java).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
             )

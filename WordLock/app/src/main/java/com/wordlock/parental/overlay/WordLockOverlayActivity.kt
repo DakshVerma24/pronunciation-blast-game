@@ -247,15 +247,27 @@ class WordLockOverlayActivity : ComponentActivity(), TextToSpeech.OnInitListener
         }
     }
 
+    private var notifiedDismiss = false
+
     private fun unlockAndFinish() {
-        val notifyIntent = Intent(this, AppMonitorService::class.java).apply {
-            action = AppMonitorService.ACTION_LOCK_DISMISSED
+        if (!notifiedDismiss) {
+            notifiedDismiss = true
+            val notifyIntent = Intent(this, AppMonitorService::class.java).apply {
+                action = AppMonitorService.ACTION_LOCK_DISMISSED
+            }
+            startService(notifyIntent)
         }
-        startService(notifyIntent)
         finish()
     }
 
     override fun onDestroy() {
+        if (!notifiedDismiss) {
+            notifiedDismiss = true
+            val notifyIntent = Intent(this, AppMonitorService::class.java).apply {
+                action = AppMonitorService.ACTION_LOCK_DISMISSED
+            }
+            startService(notifyIntent)
+        }
         super.onDestroy()
         tts?.stop()
         tts?.shutdown()
