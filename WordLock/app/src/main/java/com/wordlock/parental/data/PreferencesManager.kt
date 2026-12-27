@@ -19,6 +19,7 @@ class PreferencesManager(private val context: Context) {
         val KEY_MONITORED_APPS = stringSetPreferencesKey("monitored_apps")
         val KEY_IS_MONITORING_ENABLED = booleanPreferencesKey("is_monitoring_enabled")
         val KEY_IS_SETUP_COMPLETED = booleanPreferencesKey("is_setup_completed")
+        val KEY_RECENT_WORDS = stringSetPreferencesKey("recent_words")
     }
 
     val parentPin: Flow<String> = context.dataStore.data.map { it[KEY_PARENT_PIN] ?: "1234" }
@@ -28,6 +29,7 @@ class PreferencesManager(private val context: Context) {
     val wordsPerBreak: Flow<Int> = context.dataStore.data.map { it[KEY_WORDS_PER_BREAK] ?: 1 }
     val isMonitoringEnabled: Flow<Boolean> = context.dataStore.data.map { it[KEY_IS_MONITORING_ENABLED] ?: false }
     val isSetupCompleted: Flow<Boolean> = context.dataStore.data.map { it[KEY_IS_SETUP_COMPLETED] ?: false }
+    val recentWords: Flow<Set<String>> = context.dataStore.data.map { it[KEY_RECENT_WORDS] ?: emptySet() }
     val monitoredApps: Flow<Set<String>> = context.dataStore.data.map {
         it[KEY_MONITORED_APPS] ?: setOf(
             "com.google.android.youtube",
@@ -65,6 +67,12 @@ class PreferencesManager(private val context: Context) {
     suspend fun updatePin(newPin: String) {
         context.dataStore.edit { prefs ->
             prefs[KEY_PARENT_PIN] = newPin
+        }
+    }
+
+    suspend fun updateRecentWords(words: Set<String>) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_RECENT_WORDS] = words
         }
     }
 }

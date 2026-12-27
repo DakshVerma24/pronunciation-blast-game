@@ -126,19 +126,22 @@ class AppMonitorService : Service() {
                 }
 
                 val fgPackage = getForegroundPackageName()
+                val monitoredApps = prefs.monitoredApps.first()
 
-                // Auto-recover if the overlay failed to launch or was dismissed externally
+                // Regain-style lock enforcement: if locked and kid switches back to a monitored app,
+                // immediately pull WordLockOverlayActivity back over the screen.
                 if (isLockShowing) {
-                    val elapsedSinceLaunch = System.currentTimeMillis() - lockLaunchedAtMs
-                    if (elapsedSinceLaunch > 5_000L && fgPackage != packageName) {
-                        isLockShowing = false
-                    } else {
-                        updateNotification("Word Lock active — waiting for pronunciation")
-                        continue
+                    updateNotification("Word Lock active — pronounce word to unlock")
+                    if (fgPackage != null && fgPackage != packageName && monitoredApps.contains(fgPackage)) {
+                        val sinceLastLaunch = System.currentTimeMillis() - lockLaunchedAtMs
+                        if (sinceLastLaunch > 1200L) {
+                            lockLaunchedAtMs = System.currentTimeMillis()
+                            launchWordLockOverlay()
+                        }
                     }
+                    continue
                 }
 
-                val monitoredApps = prefs.monitoredApps.first()
                 val intervalMinutes = prefs.popupIntervalMinutes.first()
                 val thresholdSeconds = intervalMinutes * 60
 

@@ -5,9 +5,10 @@
     </style>
 
     <style name="Theme.WordLock.Overlay" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">#E60284C7</item>
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowBackground">#0284c7</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
         <item name="android:statusBarColor">#0284c7</item>
         <item name="android:navigationBarColor">#0284c7</item>
     </style>

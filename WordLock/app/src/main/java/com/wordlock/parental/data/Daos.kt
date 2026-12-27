@@ -11,6 +11,9 @@ interface WordDao {
     @Query("SELECT * FROM words WHERE ageGroup = :ageGroup ORDER BY RANDOM() LIMIT :limit")
     suspend fun getRandomWordsForLock(ageGroup: String, limit: Int): List<WordEntity>
 
+    @Query("SELECT * FROM words WHERE ageGroup = :ageGroup")
+    suspend fun getAllWordsByAge(ageGroup: String): List<WordEntity>
+
     @Query("SELECT COUNT(*) FROM words")
     suspend fun getWordCount(): Int
 

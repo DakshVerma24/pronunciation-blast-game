@@ -6,9 +6,13 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -71,6 +75,14 @@ class WordLockOverlayActivity : ComponentActivity(), TextToSpeech.OnInitListener
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Full-screen Regain-style immersive blocker
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
         // Block back button so kid cannot dismiss the lock
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -95,9 +107,11 @@ class WordLockOverlayActivity : ComponentActivity(), TextToSpeech.OnInitListener
             parentPin = app.preferences.parentPin.first()
             val ageGroup = app.preferences.kidAgeGroup.first()
             val wordsCount = app.preferences.wordsPerBreak.first()
-            var loaded = app.database.wordDao().getRandomWordsForLock(ageGroup, wordsCount)
-            if (loaded.isEmpty()) {
-                loaded = listOf(
+            val allWords = app.database.wordDao().getAllWordsByAge(ageGroup)
+            val recent = app.preferences.recentWords.first()
+
+            val loaded: List<WordEntity> = if (allWords.isEmpty()) {
+                listOf(
                     WordEntity(
                         word = "Apple",
                         syllableBreakdown = "ap-ple",
@@ -106,6 +120,23 @@ class WordLockOverlayActivity : ComponentActivity(), TextToSpeech.OnInitListener
                         difficulty = "Easy"
                     )
                 )
+            } else {
+                val unseen = allWords.filter { it.word !in recent }.shuffled()
+                if (unseen.size >= wordsCount) {
+                    val picked = unseen.take(wordsCount)
+                    app.preferences.updateRecentWords(recent + picked.map { it.word })
+                    picked
+                } else {
+                    val picked = unseen.toMutableList()
+                    val remainingNeeded = (wordsCount - picked.size).coerceAtLeast(0)
+                    val rest = allWords.filter { w -> picked.none { it.word == w.word } }
+                        .shuffled()
+                        .take(remainingNeeded)
+                    picked.addAll(rest)
+                    // Reset cycle with newly picked words so every word is seen before repeating
+                    app.preferences.updateRecentWords(picked.map { it.word }.toSet())
+                    picked
+                }
             }
             wordsList = loaded
             currentIndex = 0
@@ -261,13 +292,6 @@ class WordLockOverlayActivity : ComponentActivity(), TextToSpeech.OnInitListener
     }
 
     override fun onDestroy() {
-        if (!notifiedDismiss) {
-            notifiedDismiss = true
-            val notifyIntent = Intent(this, AppMonitorService::class.java).apply {
-                action = AppMonitorService.ACTION_LOCK_DISMISSED
-            }
-            startService(notifyIntent)
-        }
         super.onDestroy()
         tts?.stop()
         tts?.shutdown()
